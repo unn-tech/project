@@ -24,10 +24,12 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      
       - name: Build and Push
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ./sre-platform
+          file: ./sre-platform/Dockerfile
           push: true
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPO }}:latest
