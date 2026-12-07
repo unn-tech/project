@@ -1,1 +1,6 @@
 
+image:
+  repository: utyagi2001/kubernetes
+  tag: "latest"
+  pullPolicy: Always
+  
