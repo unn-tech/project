@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SRE Operations Platform</title>
+<style>
+:root{font-family:Inter,system-ui,Arial;color:#e8eef8;background:#0b1220}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1200px;margin:auto;padding:28px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:25px;margin:0}.muted{color:#8fa1b9}.panel,.stat{background:#131f33;border:1px solid #263650;border-radius:14px;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}
+.stat strong{display:block;font-size:30px;margin-top:8px}.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+button{background:#3b82f6;color:white;border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+input{background:#0b1220;color:white;border:1px solid #34445d;padding:10px;border-radius:8px;width:100%;margin:5px 0 12px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #263650;font-size:14px}
+.metric{margin:14px 0}.track{height:9px;background:#263650;border-radius:9px;overflow:hidden}.fill{height:100%;background:#38bdf8}
+#login{max-width:360px;margin:70px auto}.hidden{display:none}.row{display:flex;gap:8px;align-items:center}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+<header><div><h1>SRE Operations Platform</h1><div class="muted">Incident response · service health · telemetry</div></div>
+<div class="row"><span id="who" class="muted"></span><button onclick="refresh()">Refresh</button><button onclick="logout()">Logout</button></div></header>
+<section id="login" class="panel"><h2>Sign in</h2><label>Username</label><input id="username" value="admin"><label>Password</label><input id="password" type="password" value="Admin123!"><button onclick="login()">Sign in</button><p id="loginmsg" class="muted"></p><p class="muted">First run: use the bootstrap admin credentials configured in the README.</p></section>
+<main id="main" class="hidden">
+<div class="grid">
+<div class="stat"><span class="muted">Total incidents</span><strong id="total">—</strong></div>
+<div class="stat"><span class="muted">Open incidents</span><strong id="open">—</strong></div>
+<div class="stat"><span class="muted">SEV1 active</span><strong id="sev1">—</strong></div>
+<div class="stat"><span class="muted">Services operational</span><strong id="services">—</strong></div>
+</div>
+<div class="layout">
+<section class="panel"><h2>Infrastructure metrics</h2><div id="metrics"></div>
+<button onclick="collect()">Collect sample metrics</button></section>
+<section class="panel"><h2>Create incident</h2>
+<label>Title</label><input id="title" placeholder="API latency above SLO">
+<label>Description</label><input id="description" placeholder="Customer requests timing out">
+<label>Severity</label><select id="severity"><option>SEV1</option><option>SEV2</option><option selected>SEV3</option><option>SEV4</option></select>
+<button onclick="createIncident()">Create incident</button><p id="incidentmsg" class="muted"></p></section>
+</div>
+<section class="panel" style="margin-top:14px"><h2>Recent incidents</h2><div style="overflow:auto"><table><thead><tr><th>ID</th><th>Title</th><th>Severity</th><th>Status</th><th>Assignee</th><th>Action</th></tr></thead><tbody id="incidents"></tbody></table></div></section>
+</main></div>
+<script>
+let token=localStorage.getItem("sre_token");
+async function api(path,opts={}){let r=await fetch(path,{...opts,headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...opts.headers}});let d=await r.json();if(!r.ok)throw Error(d.error||"Request failed");return d}
+async function login(){try{let r=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:username.value,password:password.value})});let d=await r.json();if(!r.ok)throw Error(d.error);token=d.access_token;localStorage.setItem("sre_token",token);show();}catch(e){loginmsg.textContent=e.message}}
+function logout(){localStorage.removeItem("sre_token");location.reload()}
+function show(){document.getElementById("login").classList.add("hidden");document.getElementById("main").classList.remove("hidden");who.textContent="Authenticated";refresh()}
+async function refresh(){try{let [s,i]=await Promise.all([api("/api/dashboard/summary"),api("/api/incidents")]);total.textContent=s.total_incidents;open.textContent=s.open_incidents;sev1.textContent=s.sev1_incidents;services.textContent=s.operational_services+"/"+s.services;
+metrics.innerHTML=["cpu","memory","disk"].map(k=>{let v=s.latest_metrics[k]??0;return `<div class="metric"><div class="row"><span>${k.toUpperCase()}</span><b>${v}%</b></div><div class="track"><div class="fill" style="width:${Math.min(v,100)}%"></div></div></div>`}).join("");
+incidents.innerHTML=i.incidents.slice(0,12).map(x=>`<tr><td>${x.id}</td><td>${escapeHtml(x.title)}</td><td>${x.severity}</td><td>${x.status}</td><td>${escapeHtml(x.assignee)}</td><td>${x.status==="resolved"?"—":`<button onclick="resolve(${x.id})">Resolve</button>`}</td></tr>`).join("")||"<tr><td colspan='6'>No incidents yet</td></tr>";
+}catch(e){if(e.message.includes("token")||e.message.includes("Unauthorized"))logout();else console.error(e)}}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function createIncident(){try{await api("/api/incidents",{method:"POST",body:JSON.stringify({title:title.value,description:description.value,severity:severity.value})});incidentmsg.textContent="Incident created";title.value="";description.value="";refresh()}catch(e){incidentmsg.textContent=e.message}}
+async function resolve(id){try{await api("/api/incidents/"+id,{method:"PATCH",body:JSON.stringify({status:"resolved"})});refresh()}catch(e){alert(e.message)}}
+async function collect(){try{await api("/api/metrics/collect",{method:"POST"});refresh()}catch(e){alert(e.message)}}
+if(token)show();
+</script></body></html>

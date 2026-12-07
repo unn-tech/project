@@ -1,0 +1,48 @@
+replicaCount: 2
+
+image:
+  repository: sre-platform
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: NodePort
+  port: 80
+  targetPort: 5000
+  nodePort: 30050
+
+ingress:
+  enabled: false
+  className: nginx
+  host: sre.local
+
+app:
+  version: "1.0.0"
+  bootstrapAdminUser: admin
+  bootstrapAdminPassword: "ChangeMe-Admin-123!"
+  secretKey: "ChangeMe-Secret-Key-123456789"
+  jwtSecretKey: "ChangeMe-JWT-Secret-123456789"
+
+postgres:
+  image: postgres:16-alpine
+  database: sre_platform
+  username: sre
+  password: "ChangeMe-Postgres-123!"
+  storage: 2Gi
+
+redis:
+  image: redis:7-alpine
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
