@@ -1,6 +1,38 @@
 
+  
+replicaCount: 2
+
 image:
   repository: utyagi2001/kubernetes
-  tag: "latest"
+  tag: latest
   pullPolicy: Always
-  
+
+service:
+  type: NodePort
+  port: 80
+  nodePort: 30050
+
+config:
+  flaskEnv: production
+  logLevel: INFO
+
+secrets:
+  databaseUrl: postgresql://sre_user:CHANGE_ME@sre-platform-postgres:5432/sre_platform
+  redisUrl: redis://sre-platform-redis:6379/0
+  secretKey: CHANGE_ME
+  postgresPassword: CHANGE_ME
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
